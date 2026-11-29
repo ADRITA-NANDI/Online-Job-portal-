@@ -8,6 +8,7 @@ import {
   MessageSquare,
   Bell,
   Settings,
+  Video,
 } from "lucide-react";
 
 const links = [
@@ -17,6 +18,7 @@ const links = [
   { to: "/saved-jobs", label: "Saved Jobs", icon: Heart },
   { to: "/profile", label: "Profile / Resume", icon: User },
   { to: "/messages", label: "Messages", icon: MessageSquare },
+  { to: "/interviews", label: "Live Interviews", icon: Video },
   { to: "/notifications", label: "Notifications", icon: Bell },
   { to: "/settings", label: "Settings", icon: Settings },
 ];

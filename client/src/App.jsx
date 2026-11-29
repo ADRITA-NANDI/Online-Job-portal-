@@ -19,6 +19,8 @@ import CompanyProfile from "./pages/employer/CompanyProfile";
 import PostJob from "./pages/employer/PostJob";
 import EmployerManageJobs from "./pages/employer/ManageJobs";
 import ViewApplicants from "./pages/employer/ViewApplicants";
+import EmployerInterviews from "./pages/employer/Interviews";
+import SeekerInterviews from "./pages/jobseeker/Interviews";
 
 import AuthGuard from "./components/guards/AuthGuard";
 import RoleGuard from "./components/guards/RoleGuard";
@@ -76,6 +78,7 @@ function App() {
             <Route path="jobs" element={<EmployerManageJobs />} />
             <Route path="jobs/new" element={<PostJob />} />
             <Route path="applicants" element={<ViewApplicants />} />
+            <Route path="interviews" element={<EmployerInterviews />} />
           </Route>
 
           {/* Job seeker: guarded layout */}
@@ -92,6 +95,7 @@ function App() {
             <Route path="/jobs" element={<FindJobs />} />
             <Route path="/saved-jobs" element={<SavedJobs />} />
             <Route path="/messages" element={<Messages />} />
+            <Route path="/interviews" element={<SeekerInterviews />} />
             <Route path="/notifications" element={<Notifications />} />
             <Route path="/settings" element={<Settings />} />
           </Route>
