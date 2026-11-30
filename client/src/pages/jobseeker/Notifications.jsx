@@ -1,16 +1,16 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Bell,
   CheckCircle2,
   Briefcase,
   MessageSquare,
-  AlertCircle,
   Sparkles,
   Trash2,
   ArrowRight,
-  Heart,
+  Video,
 } from "lucide-react";
+import { apiFetch } from "../../api";
 
 const notifCss = `
 .filter-tab {
@@ -108,86 +108,52 @@ const notifCss = `
 .notif-trash:hover { color: #EF4444; background: rgba(254, 226, 226, 0.8); }
 `;
 
-const INITIAL_NOTIFICATIONS = [
-  {
-    id: 1,
-    type: "application",
-    icon: CheckCircle2,
-    iconBg: "#D1FAE5",
-    iconColor: "#059669",
-    title: "Application status updated",
-    message: "Your application for Senior Frontend Engineer at Northbridge moved to Interview stage.",
-    time: "10 minutes ago",
-    read: false,
-    link: "/my-applications",
-  },
-  {
-    id: 2,
-    type: "message",
-    icon: MessageSquare,
-    iconBg: "#DBEAFE",
-    iconColor: "#2563EB",
-    title: "New message from Northbridge HR",
-    message: "Great! We'd like to schedule an interview for next week.",
-    time: "24 minutes ago",
-    read: false,
-    link: "/messages",
-  },
-  {
-    id: 3,
-    type: "job",
-    icon: Briefcase,
-    iconBg: "#FEF3C7",
-    iconColor: "#B45309",
-    title: "New job matches your profile",
-    message: "5 new Frontend Developer roles in Chattogram match your skills.",
-    time: "2 hours ago",
-    read: false,
-    link: "/jobs",
-  },
-  {
-    id: 4,
-    type: "application",
-    icon: AlertCircle,
-    iconBg: "#FEE2E2",
-    iconColor: "#B91C1C",
-    title: "Application not selected",
-    message: "Your application for UI/UX Designer at DesignHub was not selected this time.",
-    time: "Yesterday",
-    read: true,
-    link: "/my-applications",
-  },
-  {
-    id: 5,
-    type: "system",
-    icon: Sparkles,
-    iconBg: "#EDE9FE",
-    iconColor: "#7C3AED",
-    title: "Complete your profile",
-    message: "Add a cover letter to boost your profile completion to 100%.",
-    time: "2 days ago",
-    read: true,
-    link: "/profile",
-  },
-  {
-    id: 6,
-    type: "job",
-    icon: Heart,
-    iconBg: "#FCE7F3",
-    iconColor: "#BE185D",
-    title: "Saved job is closing soon",
-    message: "Backend Engineer (Node.js) at CloudNine is closing applications in 3 days.",
-    time: "3 days ago",
-    read: true,
-    link: "/saved-jobs",
-  },
-];
+// The server sends only {text, isRead, createdAt}. We pick icon, colour and link from the text.
+const STYLES = {
+  application: { icon: CheckCircle2, iconBg: "#D1FAE5", iconColor: "#059669", link: "/my-applications" },
+  interview: { icon: Video, iconBg: "#EDE9FE", iconColor: "#7C3AED", link: "/interviews" },
+  message: { icon: MessageSquare, iconBg: "#DBEAFE", iconColor: "#2563EB", link: "/messages" },
+  job: { icon: Briefcase, iconBg: "#FEF3C7", iconColor: "#B45309", link: "/jobs" },
+  system: { icon: Sparkles, iconBg: "#EDE9FE", iconColor: "#7C3AED", link: null },
+};
+
+function typeOf(text = "") {
+  const t = text.toLowerCase();
+  if (t.includes("interview")) return "interview";
+  if (t.includes("message")) return "message";
+  if (t.includes("application") || t.includes("applied")) return "application";
+  if (t.includes("job")) return "job";
+  return "system";
+}
+
+function titleOf(type) {
+  return {
+    application: "Application update",
+    interview: "Live interview",
+    message: "New message",
+    job: "Job update",
+    system: "Notification",
+  }[type];
+}
+
+function timeAgo(d) {
+  const s = Math.floor((Date.now() - new Date(d).getTime()) / 1000);
+  if (s < 60) return "Just now";
+  if (s < 3600) return `${Math.floor(s / 60)} minutes ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)} hours ago`;
+  return `${Math.floor(s / 86400)} days ago`;
+}
+
+function toItem(n) {
+  const type = typeOf(n.text);
+  return { id: n._id, type, ...STYLES[type], title: titleOf(type), message: n.text, time: timeAgo(n.createdAt), read: n.isRead };
+}
 
 const FILTERS = ["All", "Applications", "Jobs", "Messages", "System"];
 
 function filterMatches(filter, type) {
   if (filter === "All") return true;
-  if (filter === "Applications") return type === "application";
+  if (filter === "Applications") return type === "application" || type === "interview";
   if (filter === "Jobs") return type === "job";
   if (filter === "Messages") return type === "message";
   if (filter === "System") return type === "system";
@@ -196,24 +162,42 @@ function filterMatches(filter, type) {
 
 export default function Notifications() {
   const navigate = useNavigate();
-  const [notifications, setNotifications] = useState(INITIAL_NOTIFICATIONS);
+  const [notifications, setNotifications] = useState([]);
   const [activeFilter, setActiveFilter] = useState("All");
+  const [error, setError] = useState("");
+
+  async function load() {
+    try {
+      const data = await apiFetch("/api/notifications");
+      setNotifications(data.items.map(toItem));
+      setError("");
+    } catch (e) {
+      setError(e.message);
+    }
+  }
+
+  useEffect(() => {
+    load();
+    const t = setInterval(load, 15000); // refresh every 15 seconds
+    return () => clearInterval(t);
+  }, []);
 
   const unreadCount = notifications.filter((n) => !n.read).length;
   const filtered = notifications.filter((n) => filterMatches(activeFilter, n.type));
 
-  function markAsRead(id) {
-    setNotifications((prev) =>
-      prev.map((n) => (n.id === id ? { ...n, read: true } : n))
-    );
+  async function markAsRead(id) {
+    setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
+    apiFetch(`/api/notifications/${id}/read`, { method: "PATCH" }).catch(() => {});
   }
 
-  function markAllAsRead() {
+  async function markAllAsRead() {
     setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+    apiFetch("/api/notifications/read-all", { method: "PATCH" }).catch(() => {});
   }
 
-  function removeNotification(id) {
+  async function removeNotification(id) {
     setNotifications((prev) => prev.filter((n) => n.id !== id));
+    apiFetch(`/api/notifications/${id}`, { method: "DELETE" }).catch(() => {});
   }
 
   function handleNotificationClick(n) {
@@ -250,6 +234,10 @@ export default function Notifications() {
           </button>
         )}
       </div>
+
+      {error && (
+        <p style={{ color: "#B91C1C", fontSize: "0.85rem" }}>{error}</p>
+      )}
 
       {/* Filter tabs */}
       <div style={{ display: "flex", gap: "0.5rem", marginBottom: "1.5rem", flexWrap: "wrap" }}>

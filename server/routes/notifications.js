@@ -30,4 +30,11 @@ router.patch("/:id/read", wrap(async (req, res) => {
   res.json(n);
 }));
 
+// DELETE /api/notifications/:id
+router.delete("/:id", wrap(async (req, res) => {
+  const n = await Notification.findOneAndDelete({ _id: req.params.id, user: req.user._id });
+  if (!n) throw httpError(404, "Notification not found");
+  res.json({ message: "Deleted" });
+}));
+
 export default router;
