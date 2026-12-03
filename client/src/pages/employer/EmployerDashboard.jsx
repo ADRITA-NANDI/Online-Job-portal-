@@ -1,17 +1,38 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../../Context/AuthContext";
 import PageHeader from "../../components/Admin/PageHeader";
 import StatusBadge from "../../components/Admin/StatusBadge";
 import Avatar from "../../components/Admin/Avatar";
 import { btn, btnDanger, th, td } from "../../components/Admin/styles";
-import { employerJobs, employerApplicants } from "../../data/EmployerData";
+import { apiFetch } from "../../api";
 import { MapPinIcon, ClockIcon, BriefcaseIcon } from "../../components/Admin/icons";
 
 export default function EmployerDashboard() {
   const { user } = useAuth();
-  const [jobs] = useState(employerJobs);
-  const [applicants, setApplicants] = useState(employerApplicants);
+  const [jobs, setJobs] = useState([]);
+  const [applicants, setApplicants] = useState([]);
+  const [upcoming, setUpcoming] = useState(0);
+  const [error, setError] = useState("");
+
+  async function load() {
+    try {
+      const [j, a, iv] = await Promise.all([
+        apiFetch("/api/jobs/mine"),
+        apiFetch("/api/applications/employer"),
+        apiFetch("/api/interviews/mine"),
+      ]);
+      setJobs(j);
+      setApplicants(a);
+      setUpcoming(iv.filter((x) => x.status === "Scheduled").length);
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  useEffect(() => {
+    load();
+  }, []);
 
   const firstName = user?.name?.split(" ")[0] || "there";
   const hour = new Date().getHours();
@@ -19,14 +40,15 @@ export default function EmployerDashboard() {
     hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
 
   const openJobs = jobs.filter((j) => j.status === "Open").length;
-  const totalApplicants = jobs.reduce((sum, j) => sum + j.applicants, 0);
+  const totalApplicants = applicants.length;
   const needsDecision = applicants.filter((a) => a.status === "Applied");
+  const hired = applicants.filter((a) => a.status === "Selected").length;
 
   const stats = [
-    { label: "Active postings", value: openJobs, delta: "+2 this week", icon: "briefcase", tint: "#2F6FED" },
-    { label: "Total applicants", value: totalApplicants, delta: "+38 this week", icon: "users", tint: "#0E9F8E" },
-    { label: "Profile views", value: "1,940", delta: "+12% vs last week", icon: "eye", tint: "#EC4899" },
-    { label: "Hired this month", value: applicants.filter((a) => a.status === "Selected").length, delta: "Goal: 5", icon: "check", tint: "#F59E0B" },
+    { label: "Active postings", value: openJobs, delta: jobs.length + " jobs in total", icon: "briefcase", tint: "#2F6FED" },
+    { label: "Total applicants", value: totalApplicants, delta: needsDecision.length + " waiting for your decision", icon: "users", tint: "#0E9F8E" },
+    { label: "Upcoming interviews", value: upcoming, delta: "Scheduled video calls", icon: "video", tint: "#EC4899" },
+    { label: "Hired", value: hired, delta: "Candidates selected", icon: "check", tint: "#F59E0B" },
   ];
 
   const statIcons = {
@@ -43,10 +65,10 @@ export default function EmployerDashboard() {
         <path d="M21 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
       </>
     ),
-    eye: (
+    video: (
       <>
-        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8Z" />
-        <circle cx="12" cy="12" r="3" />
+        <rect x="2" y="6" width="14" height="12" rx="2" />
+        <path d="m22 8-6 4 6 4Z" />
       </>
     ),
     check: (
@@ -57,9 +79,16 @@ export default function EmployerDashboard() {
     ),
   };
 
-  // Later: PATCH /api/v1/applications/:id { status }
-  const decide = (id, next) =>
-    setApplicants((prev) => prev.map((a) => (a.id === id ? { ...a, status: next } : a)));
+  // Save the decision on the server, then reload
+  const decide = async (id, next) => {
+    setError("");
+    try {
+      await apiFetch("/api/applications/" + id, { method: "PATCH", body: { status: next } });
+      load();
+    } catch (err) {
+      setError(err.message);
+    }
+  };
 
   return (
     <>
@@ -68,6 +97,8 @@ export default function EmployerDashboard() {
           + Post a job
         </Link>
       </PageHeader>
+
+      {error && <p className="mb-4 text-sm text-red-600">{error}</p>}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {stats.map((s) => (
@@ -110,8 +141,8 @@ export default function EmployerDashboard() {
                 </tr>
               </thead>
               <tbody>
-                {jobs.map((j) => (
-                  <tr key={j.id} className="border-t border-slate-100 transition-colors hover:bg-mist">
+                {jobs.slice(0, 6).map((j) => (
+                  <tr key={j._id} className="border-t border-slate-100 transition-colors hover:bg-mist">
                     <td className={td}>
                       <p className="font-medium text-ink">{j.title}</p>
                       <p className="mt-0.5 flex items-center gap-1 text-xs text-slate-400">
@@ -119,7 +150,7 @@ export default function EmployerDashboard() {
                         {j.type}
                         <span className="mx-1">·</span>
                         <ClockIcon className="h-3 w-3" />
-                        {j.posted}
+                        {new Date(j.createdAt).toLocaleDateString([], { dateStyle: "medium" })}
                       </p>
                     </td>
                     <td className={td + " text-slate-600"}>
@@ -132,6 +163,13 @@ export default function EmployerDashboard() {
                     <td className={td}><StatusBadge status={j.status} /></td>
                   </tr>
                 ))}
+                {jobs.length === 0 && (
+                  <tr>
+                    <td colSpan="4" className="px-5 py-8 text-center text-sm text-slate-400">
+                      No jobs yet. Click "Post a job" to add your first one.
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>
@@ -155,17 +193,17 @@ export default function EmployerDashboard() {
                 You're all caught up.
               </li>
             )}
-            {needsDecision.map((a) => (
-              <li key={a.id} className="flex items-center gap-3 px-5 py-3 transition-colors hover:bg-mist">
-                <Avatar name={a.name} />
+            {needsDecision.slice(0, 6).map((a) => (
+              <li key={a._id} className="flex items-center gap-3 px-5 py-3 transition-colors hover:bg-mist">
+                <Avatar name={a.applicant?.name || "?"} />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium text-ink">{a.name}</p>
-                  <p className="truncate text-xs text-slate-400">{a.job}</p>
+                  <p className="truncate text-sm font-medium text-ink">{a.applicant?.name || a.applicant?.email}</p>
+                  <p className="truncate text-xs text-slate-400">{a.job?.title}</p>
                 </div>
-                <button onClick={() => decide(a.id, "Rejected")} className={btnDanger}>
+                <button onClick={() => decide(a._id, "Rejected")} className={btnDanger}>
                   Reject
                 </button>
-                <button onClick={() => decide(a.id, "Shortlisted")} className={btn}>
+                <button onClick={() => decide(a._id, "Shortlisted")} className={btn}>
                   Shortlist
                 </button>
               </li>
