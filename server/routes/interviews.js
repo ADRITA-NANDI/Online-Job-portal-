@@ -10,7 +10,10 @@ const router = express.Router();
 router.use(requireAuth);
 
 // A free Jitsi room. The random part makes the link impossible to guess.
-const newRoomUrl = () => "https://meet.jit.si/JobHub-" + crypto.randomBytes(8).toString("hex");
+// meet.jit.si now makes the first person log in, so we use a server that needs no login.
+// To change it, add JITSI_DOMAIN=your.server to server/.env
+const JITSI_DOMAIN = process.env.JITSI_DOMAIN || "meet.ffmuc.net";
+const newRoomUrl = () => `https://${JITSI_DOMAIN}/JobHub-` + crypto.randomBytes(8).toString("hex");
 
 const fmt = (d) => new Date(d).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
 
@@ -83,6 +86,21 @@ router.patch("/:id", allowRoles("employer"), wrap(async (req, res) => {
   await interview.save();
   if (message) await Notification.create({ user: interview.seeker, text: message });
   res.json(await populate(Interview.findById(interview._id)));
+}));
+
+// POST /api/interviews/:id/request-change  { text? }   (the job seeker)
+// The seeker cannot attend: tell the employer so they can reschedule.
+router.post("/:id/request-change", allowRoles("seeker"), wrap(async (req, res) => {
+  const interview = await Interview.findById(req.params.id).populate("job", "title");
+  if (!interview) throw httpError(404, "Interview not found");
+  if (!interview.seeker.equals(req.user._id)) throw httpError(403, "This is not your interview");
+  if (interview.status !== "Scheduled") throw httpError(400, "This interview is not scheduled");
+  const why = String(req.body.text || "").slice(0, 200);
+  await Notification.create({
+    user: interview.employer,
+    text: `${req.user.name} cannot attend the interview for "${interview.job.title}" on ${fmt(interview.scheduledAt)}. Please reschedule.${why ? " Reason: " + why : ""}`,
+  });
+  res.json({ message: "The employer has been told" });
 }));
 
 export default router;

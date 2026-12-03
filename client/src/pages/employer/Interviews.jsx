@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import PageHeader from "../../components/Admin/PageHeader";
 import { apiFetch } from "../../api";
+import { useAuth } from "../../Context/AuthContext";
+import VideoRoom, { joinState, useNow } from "../../components/VideoRoom";
 
 const fmt = (d) =>
   new Date(d).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
@@ -20,6 +22,10 @@ export default function EmployerInterviews() {
   const [note, setNote] = useState("");
   const [msg, setMsg] = useState("");
   const [error, setError] = useState("");
+  const { user } = useAuth();
+  const now = useNow();
+  const [tab, setTab] = useState("Upcoming");
+  const [active, setActive] = useState(null);
 
   async function load() {
     try {
@@ -31,6 +37,8 @@ export default function EmployerInterviews() {
   }
   useEffect(() => {
     load();
+    const t = setInterval(load, 30000);
+    return () => clearInterval(t);
   }, []);
 
   async function schedule(e) {
@@ -74,6 +82,19 @@ export default function EmployerInterviews() {
     if (isNaN(d)) return setError("Could not understand that date");
     update(iv._id, { scheduledAt: d.toISOString() });
   }
+
+  if (active) {
+    return (
+      <VideoRoom
+        interview={active}
+        myName={user?.name}
+        otherName={active.seeker?.name || active.seeker?.email}
+        onLeave={() => setActive(null)}
+      />
+    );
+  }
+
+  const shown = interviews.filter((iv) => (tab === "Upcoming" ? iv.status === "Scheduled" : iv.status !== "Scheduled"));
 
   const input =
     "mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:border-accent focus:outline-none";
@@ -122,9 +143,21 @@ export default function EmployerInterviews() {
         </button>
       </form>
 
+      <div className="mb-3 flex gap-2">
+        {["Upcoming", "Past"].map((t) => (
+          <button
+            key={t}
+            onClick={() => setTab(t)}
+            className={"rounded-lg border px-4 py-1.5 text-sm font-medium " + (tab === t ? "border-accent bg-accent text-white" : "border-slate-200 bg-white text-slate-600")}
+          >
+            {t}
+          </button>
+        ))}
+      </div>
+
       <div className="rounded-xl border border-slate-200 bg-white">
         <div className="divide-y divide-slate-100">
-          {interviews.map((iv) => (
+          {shown.map((iv) => (
             <div key={iv._id} className="flex flex-col gap-3 p-4 md:flex-row md:items-center md:justify-between">
               <div>
                 <p className="font-medium text-ink">
@@ -133,14 +166,19 @@ export default function EmployerInterviews() {
                 <p className="text-sm text-slate-500">
                   {fmt(iv.scheduledAt)} · {iv.durationMin} min
                 </p>
+                {iv.status === "Scheduled" && <p className="text-xs font-medium text-accent">{joinState(iv, now).label}</p>}
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <span className={"rounded-full px-2.5 py-1 text-xs font-medium " + badge[iv.status]}>{iv.status}</span>
                 {iv.status === "Scheduled" && (
                   <>
-                    <a href={iv.meetingUrl} target="_blank" rel="noreferrer" className="rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-white">
+                    <button
+                      disabled={!joinState(iv, now).can}
+                      onClick={() => setActive(iv)}
+                      className={"rounded-md px-3 py-1.5 text-xs font-medium text-white " + (joinState(iv, now).can ? "bg-accent" : "cursor-not-allowed bg-slate-400")}
+                    >
                       Join call
-                    </a>
+                    </button>
                     <button onClick={() => reschedule(iv)} className="rounded-md border border-slate-200 px-3 py-1.5 text-xs text-slate-600">
                       Reschedule
                     </button>
@@ -155,8 +193,8 @@ export default function EmployerInterviews() {
               </div>
             </div>
           ))}
-          {interviews.length === 0 && (
-            <p className="px-5 py-10 text-center text-sm text-slate-400">No interviews scheduled yet.</p>
+          {shown.length === 0 && (
+            <p className="px-5 py-10 text-center text-sm text-slate-400">{tab === "Upcoming" ? "No upcoming interviews." : "No past interviews."}</p>
           )}
         </div>
       </div>
