@@ -50,7 +50,15 @@ router.get("/me", requireAuth, (req, res) => {
 router.patch("/me", requireAuth, wrap(async (req, res) => {
   for (const k of ["name", "phone", "location", "education", "resumeUrl"]) {
     if (req.body[k] !== undefined) req.user[k] = req.body[k];
+      if (Array.isArray(req.body.skills)) {
+    // trim, remove empty and duplicate skills, keep at most 30
+    const seen = new Set();
+    req.user.skills = req.body.skills
+      .map((s) => String(s).trim().slice(0, 40))
+      .filter((s) => s && !seen.has(s.toLowerCase()) && seen.add(s.toLowerCase()))
+      .slice(0, 30);
   }
+}
   await req.user.save();
   res.json({ user: publicUser(req.user) });
 }));
