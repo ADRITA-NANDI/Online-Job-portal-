@@ -4,6 +4,12 @@ import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
 
 const icons = {
+  interviews: (
+    <>
+      <path d="m22 8-6 4 6 4V8z" />
+      <rect x="2" y="6" width="14" height="12" rx="2" />
+    </>
+  ),
   overview: <path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z" />,
   company: <path d="M3 21h18M5 21V7l8-4v18M19 21V11l-6-4" />,
   post: (
@@ -33,6 +39,7 @@ const links = [
   { to: "/employer/jobs/new", label: "Post a job", icon: "post" },
   { to: "/employer/jobs", label: "Manage jobs", icon: "jobs", end: true },
   { to: "/employer/applicants", label: "Applicants", icon: "applicants" },
+  { to: "/employer/interviews", label: "Live interviews", icon: "interviews" },
 ];
 
 function Icon({ name }) {
