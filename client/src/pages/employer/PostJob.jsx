@@ -132,7 +132,7 @@ export default function PostJob() {
               placeholder="e.g. React, Node, CSS (comma diye alada koro)"
               className={inputCls}
             />
-            <p className="mt-1 text-xs text-slate-500">Ei skills diye seeker-er Match Score hishab hobe.</p>
+            <p className="mt-1 text-xs text-slate-500"></p>
           </section>
         </div>
 

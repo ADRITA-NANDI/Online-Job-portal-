@@ -13,6 +13,14 @@ const badge = {
   Cancelled: "bg-red-50 text-red-600",
 };
 
+function openPicker(e) {
+  try {
+    e.currentTarget.showPicker();
+  } catch {
+   
+  }
+}
+
 export default function EmployerInterviews() {
   const [interviews, setInterviews] = useState([]);
   const [applicants, setApplicants] = useState([]);
@@ -127,7 +135,15 @@ export default function EmployerInterviews() {
           </label>
           <label className="text-sm text-slate-600">
             Date and time
-            <input required type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} className={input} />
+            <input
+              required
+              type="datetime-local"
+              value={when}
+              onChange={(e) => setWhen(e.target.value)}
+              onClick={openPicker}
+              onFocus={openPicker}
+              className={input + " cursor-pointer"}
+            />
           </label>
           <label className="text-sm text-slate-600">
             Length (minutes)
