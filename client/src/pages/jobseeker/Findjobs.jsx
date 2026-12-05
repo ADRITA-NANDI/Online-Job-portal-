@@ -107,6 +107,7 @@ export default function FindJobs() {
   const [savedIds, setSavedIds] = useState(() => getSavedJobs().map((j) => j.id));
   const [appliedIds, setAppliedIds] = useState([]);
   const [notice, setNotice] = useState("");
+    const [scores, setScores] = useState({});
 
   // Load what this seeker already applied to / saved (database jobs only)
   useEffect(() => {
@@ -117,6 +118,7 @@ export default function FindJobs() {
         const saved = await apiFetch("/api/saved");
         const ids = saved.map((s) => `db-${s.job._id}`);
         setSavedIds((prev) => [...new Set([...prev, ...ids])]);
+                setScores(await apiFetch("/api/jobs/scores"));
       } catch (err) {
         // not logged in as a seeker: ignore
       }
@@ -227,6 +229,7 @@ export default function FindJobs() {
   }, []);
 
   const ALL_JOBS = [...dbJobs, ...apiJobs, ...MOCK_JOBS];
+    const scoreOf = (job) => (job.id.startsWith("db-") ? scores[job.id.slice(3)] : null);
 
   const filtered = ALL_JOBS.filter((job) => {
     const matchesSearch =
@@ -496,6 +499,27 @@ export default function FindJobs() {
                       <p style={{ margin: "0.2rem 0 0", color: "#6B7280", fontSize: "0.85rem" }}>
                         {job.company}
                       </p>
+                                            {scoreOf(job) && (
+                        <span
+                          title={
+                            scoreOf(job).matched.length
+                              ? "Matched: " + scoreOf(job).matched.join(", ")
+                              : "No matching skills yet"
+                          }
+                          style={{
+                            display: "inline-block",
+                            marginTop: "0.4rem",
+                            padding: "0.15rem 0.6rem",
+                            borderRadius: 999,
+                            fontSize: "0.75rem",
+                            fontWeight: 700,
+                            color: scoreOf(job).score >= 70 ? "#065F46" : scoreOf(job).score >= 40 ? "#92400E" : "#4B5563",
+                            background: scoreOf(job).score >= 70 ? "#D1FAE5" : scoreOf(job).score >= 40 ? "#FEF3C7" : "#F3F4F6",
+                          }}
+                        >
+                          {scoreOf(job).score}% match
+                        </span>
+                      )}
                     </div>
                   </div>
 

@@ -21,6 +21,7 @@ export default function PostJob() {
     salaryMax: "",
     description: "",
     requirements: "",
+        skills: "",
   });
   const [submitted, setSubmitted] = useState(false);
 
@@ -43,6 +44,7 @@ export default function PostJob() {
           salaryMin: form.salaryMin ? Number(form.salaryMin) : undefined,
           salaryMax: form.salaryMax ? Number(form.salaryMax) : undefined,
           description: form.description,
+                    skills: form.skills.split(",").map((s) => s.trim()).filter(Boolean),
           requirements: form.requirements,
         },
       });
@@ -114,7 +116,7 @@ export default function PostJob() {
             />
           </section>
 
-          <section className="rounded-xl border border-slate-200 bg-white p-6">
+                    <section className="rounded-xl border border-slate-200 bg-white p-6">
             <h2 className="font-display text-lg font-semibold text-ink">Requirements</h2>
             <textarea
               value={form.requirements}
@@ -123,6 +125,14 @@ export default function PostJob() {
               placeholder="Skills, experience, and qualifications"
               className={inputCls + " resize-none leading-relaxed"}
             />
+            <h3 className="mt-5 text-sm font-medium text-ink">Required skills</h3>
+            <input
+              value={form.skills}
+              onChange={set("skills")}
+              placeholder="e.g. React, Node, CSS (comma diye alada koro)"
+              className={inputCls}
+            />
+            <p className="mt-1 text-xs text-slate-500">Ei skills diye seeker-er Match Score hishab hobe.</p>
           </section>
         </div>
 
