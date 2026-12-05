@@ -18,22 +18,23 @@ import {
   Eye,
   Heart,
 } from "lucide-react";
- 
-// Apnar App.jsx er route gulor sathe milie nin
+
+// These paths match the routes defined in App.jsx
 const ROUTES = {
   jobs: "/jobs",
-  jobDetails: (id) => `/jobs/${id}`,
-  applications: "/applications",
+  applications: "/my-applications",
   savedJobs: "/saved-jobs",
+  profile: "/profile",
+  notifications: "/notifications",
 };
- 
+
 function getGreeting() {
   const hour = new Date().getHours();
   if (hour < 12) return "Good Morning";
   if (hour < 18) return "Good Afternoon";
   return "Good Evening";
 }
- 
+
 function Avatar({ name, size }) {
   return (
     <div
@@ -55,15 +56,15 @@ function Avatar({ name, size }) {
     </div>
   );
 }
- 
+
 export default function Dashboard() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const name = user?.name || "Guest User";
   const roleLabel = user?.role === "employer" ? "Employer" : "Job Seeker";
- 
+
   const [savedJobs] = useState(() => getSavedJobs());
- 
+
   // Profile completion is based only on what this user has actually filled in
   const profileFields = [
     name !== "Guest User",
@@ -75,7 +76,7 @@ export default function Dashboard() {
   const completion = Math.round(
     (profileFields.filter(Boolean).length / profileFields.length) * 100
   );
- 
+
   // Real per-user numbers need the backend. Until then, a new account starts at zero.
   const stats = [
     { label: "Applications Sent", value: "0", icon: FileText, color: "#2563EB", bg: "#DBEAFE" },
@@ -83,16 +84,22 @@ export default function Dashboard() {
     { label: "Profile Views", value: "0", icon: Eye, color: "#D97706", bg: "#FEF3C7" },
     { label: "Saved Jobs", value: String(savedJobs.length), icon: Heart, color: "#DB2777", bg: "#FCE7F3" },
   ];
- 
+
   const recommendedJobs = [
     { id: 1, title: "Frontend Developer", company: "Tech Innovate Ltd", location: "Chattogram, Bangladesh", type: "Full Time", salary: "৳25,000 - 40,000/month", letter: "T" },
     { id: 2, title: "Web Developer (MERN Stack)", company: "SoftTech Solutions", location: "Dhaka, Bangladesh", type: "Full Time", salary: "৳30,000 - 45,000/month", letter: "S" },
     { id: 3, title: "Junior Software Engineer", company: "Global IT Limited", location: "Chattogram, Bangladesh", type: "Internship", salary: "৳15,000 - 20,000/month", letter: "G" },
   ];
- 
+
   // Filled from the backend later. Empty means "no applications yet".
   const applications = [];
- 
+
+  const quickLinks = [
+    { icon: Upload, color: "#2563EB", bg: "#DBEAFE", label: "Upload Resume", sub: "PDF, DOC (Max 2MB)", to: ROUTES.profile },
+    { icon: UserCog, color: "#7C3AED", bg: "#EDE9FE", label: "Update Profile", sub: "Add skills, experience", to: ROUTES.profile },
+    { icon: BellRing, color: "#DB2777", bg: "#FCE7F3", label: "Job Alerts", sub: "Get notified about new jobs", to: ROUTES.notifications },
+  ];
+
   const appStatusStyle = (status) => {
     switch (status) {
       case "Interview":
@@ -105,7 +112,7 @@ export default function Dashboard() {
         return { background: "#F3F4F6", color: "#374151" };
     }
   };
- 
+
   const typeStyle = (type) => {
     switch (type) {
       case "Internship":
@@ -116,22 +123,23 @@ export default function Dashboard() {
         return { background: "#D1FAE5", color: "#047857" };
     }
   };
- 
+
   const cardStyle = {
     background: "#FFFFFF",
     border: "1px solid #E5E7EB",
     borderRadius: "14px",
     padding: "1.75rem",
   };
- 
+
   const emptyText = {
     margin: 0,
     color: "#6B7280",
     fontSize: "0.88rem",
     padding: "0.5rem 0",
   };
- 
-  const viewAllStyle = {
+
+  // Text-style button used for "View all" and "Edit" links
+  const linkButtonStyle = {
     color: "#2563EB",
     fontSize: "0.85rem",
     cursor: "pointer",
@@ -139,15 +147,30 @@ export default function Dashboard() {
     background: "none",
     border: "none",
     padding: 0,
+    fontFamily: "inherit",
   };
- 
+
+  // Resets button defaults so a whole row can be clickable
+  const rowButtonStyle = {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    width: "100%",
+    background: "none",
+    border: "none",
+    padding: 0,
+    cursor: "pointer",
+    textAlign: "left",
+    fontFamily: "inherit",
+  };
+
   const infoRows = [
     { icon: Mail, value: user?.email },
     { icon: Phone, value: user?.phone },
     { icon: MapPin, value: user?.location },
     { icon: GraduationCap, value: user?.education },
   ];
- 
+
   return (
     <div style={{ fontFamily: "sans-serif" }}>
       <h1
@@ -166,7 +189,7 @@ export default function Dashboard() {
       <p style={{ color: "#6B7280", marginBottom: "2rem", fontSize: "0.95rem" }}>
         Here's what's happening with your job search today.
       </p>
- 
+
       {/* Profile card */}
       <div style={{ ...cardStyle, marginBottom: "1.75rem" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "1.5rem" }}>
@@ -182,8 +205,10 @@ export default function Dashboard() {
               </p>
             </div>
           </div>
- 
+
           <button
+            type="button"
+            onClick={() => navigate(ROUTES.profile)}
             style={{
               background: "#2563EB",
               color: "#FFFFFF",
@@ -199,7 +224,7 @@ export default function Dashboard() {
             Complete Profile
           </button>
         </div>
- 
+
         {/* Stat cards row */}
         <div
           style={{
@@ -253,7 +278,7 @@ export default function Dashboard() {
           })}
         </div>
       </div>
- 
+
       {/* Two column layout */}
       <div style={{ display: "flex", gap: "1.75rem", alignItems: "flex-start", flexWrap: "wrap" }}>
         {/* Left column */}
@@ -262,11 +287,11 @@ export default function Dashboard() {
           <div style={cardStyle}>
             <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "1.25rem" }}>
               <h3 style={{ margin: 0, color: "#111827", fontSize: "1.1rem" }}>Recommended Jobs</h3>
-              <button style={viewAllStyle} onClick={() => navigate(ROUTES.jobs)}>
+              <button type="button" style={linkButtonStyle} onClick={() => navigate(ROUTES.jobs)}>
                 View all →
               </button>
             </div>
- 
+
             {recommendedJobs.map((job, i) => (
               <div
                 key={job.id}
@@ -319,11 +344,12 @@ export default function Dashboard() {
                     </p>
                   </div>
                 </div>
- 
+
                 <div style={{ display: "flex", alignItems: "center", gap: "1.1rem" }}>
                   <span style={{ color: "#6B7280", fontSize: "0.82rem" }}>{job.salary}</span>
                   <button
-                    onClick={() => navigate(ROUTES.jobDetails(job.id))}
+                    type="button"
+                    onClick={() => navigate(ROUTES.jobs)}
                     style={{
                       background: "#2563EB",
                       color: "#FFFFFF",
@@ -342,16 +368,16 @@ export default function Dashboard() {
               </div>
             ))}
           </div>
- 
+
           {/* Recent applications */}
           <div style={cardStyle}>
             <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "1.25rem" }}>
               <h3 style={{ margin: 0, color: "#111827", fontSize: "1.1rem" }}>Recent Applications</h3>
-              <button style={viewAllStyle} onClick={() => navigate(ROUTES.applications)}>
+              <button type="button" style={linkButtonStyle} onClick={() => navigate(ROUTES.applications)}>
                 View all →
               </button>
             </div>
- 
+
             {applications.length === 0 ? (
               <p style={emptyText}>
                 No applications yet. Find a job and press Apply Now to get started.
@@ -367,8 +393,8 @@ export default function Dashboard() {
                   </tr>
                 </thead>
                 <tbody>
-                  {applications.map((app) => (
-                    <tr key={app.title} style={{ borderBottom: "1px solid #F3F4F6" }}>
+                  {applications.map((app, i) => (
+                    <tr key={app.id ?? `${app.title}-${i}`} style={{ borderBottom: "1px solid #F3F4F6" }}>
                       <td style={{ padding: "0.85rem 0", color: "#111827", fontWeight: 600, fontSize: "0.88rem" }}>
                         {app.title}
                       </td>
@@ -394,7 +420,7 @@ export default function Dashboard() {
             )}
           </div>
         </div>
- 
+
         {/* Right column */}
         <div style={{ flex: 1, minWidth: "280px", display: "flex", flexDirection: "column", gap: "1.75rem" }}>
           {/* Opportunity card */}
@@ -427,14 +453,20 @@ export default function Dashboard() {
               Keep applying, keep growing.
             </p>
           </div>
- 
+
           {/* Profile summary */}
           <div style={cardStyle}>
             <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "1.25rem" }}>
               <h3 style={{ margin: 0, color: "#111827", fontSize: "1.05rem" }}>Profile Summary</h3>
-              <span style={{ color: "#2563EB", fontSize: "0.82rem", cursor: "pointer", fontWeight: 600 }}>Edit</span>
+              <button
+                type="button"
+                style={{ ...linkButtonStyle, fontSize: "0.82rem" }}
+                onClick={() => navigate(ROUTES.profile)}
+              >
+                Edit
+              </button>
             </div>
- 
+
             <div style={{ display: "flex", alignItems: "center", gap: "0.9rem", marginBottom: "1.4rem" }}>
               <Avatar name={name} size={52} />
               <div>
@@ -442,7 +474,7 @@ export default function Dashboard() {
                 <p style={{ margin: "0.15rem 0 0", color: "#6B7280", fontSize: "0.8rem" }}>{roleLabel}</p>
               </div>
             </div>
- 
+
             <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
               {infoRows.map(({ icon: Icon, value }, i) => (
                 <div key={i} style={{ display: "flex", alignItems: "center", gap: "0.7rem" }}>
@@ -467,24 +499,17 @@ export default function Dashboard() {
               ))}
             </div>
           </div>
- 
+
           {/* Quick links */}
           <div style={cardStyle}>
             <h3 style={{ margin: "0 0 1.25rem", color: "#111827", fontSize: "1.05rem" }}>Quick Links</h3>
             <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
-              {[
-                { icon: Upload, color: "#2563EB", bg: "#DBEAFE", label: "Upload Resume", sub: "PDF, DOC (Max 2MB)" },
-                { icon: UserCog, color: "#7C3AED", bg: "#EDE9FE", label: "Update Profile", sub: "Add skills, experience" },
-                { icon: BellRing, color: "#DB2777", bg: "#FCE7F3", label: "Job Alerts", sub: "Get notified about new jobs" },
-              ].map(({ icon: Icon, color, bg, label, sub }) => (
-                <div
+              {quickLinks.map(({ icon: Icon, color, bg, label, sub, to }) => (
+                <button
                   key={label}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    cursor: "pointer",
-                  }}
+                  type="button"
+                  onClick={() => navigate(to)}
+                  style={rowButtonStyle}
                 >
                   <div style={{ display: "flex", alignItems: "center", gap: "0.8rem" }}>
                     <div
@@ -510,23 +535,24 @@ export default function Dashboard() {
                     </div>
                   </div>
                   <ChevronRight size={16} color="#9CA3AF" style={{ flexShrink: 0 }} />
-                </div>
+                </button>
               ))}
             </div>
           </div>
- 
+
           {/* Saved jobs */}
           <div style={cardStyle}>
             <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "1.25rem" }}>
               <h3 style={{ margin: 0, color: "#111827", fontSize: "1.05rem" }}>Saved Jobs</h3>
               <button
-                style={{ ...viewAllStyle, fontSize: "0.82rem" }}
+                type="button"
+                style={{ ...linkButtonStyle, fontSize: "0.82rem" }}
                 onClick={() => navigate(ROUTES.savedJobs)}
               >
                 View all →
               </button>
             </div>
- 
+
             {savedJobs.length === 0 ? (
               <p style={emptyText}>No saved jobs yet. Tap the heart on a job to save it.</p>
             ) : (
@@ -535,7 +561,12 @@ export default function Dashboard() {
                   const company = job.company || job.companyName || "";
                   const letter = (company || job.title || "?").charAt(0).toUpperCase();
                   return (
-                    <div key={job.id ?? i} style={{ display: "flex", alignItems: "center", gap: "0.8rem" }}>
+                    <button
+                      key={job.id ?? i}
+                      type="button"
+                      onClick={() => navigate(ROUTES.savedJobs)}
+                      style={{ ...rowButtonStyle, justifyContent: "flex-start", gap: "0.8rem" }}
+                    >
                       <div
                         style={{
                           width: "38px",
@@ -559,7 +590,7 @@ export default function Dashboard() {
                         </p>
                         <p style={{ margin: "0.1rem 0 0", color: "#6B7280", fontSize: "0.78rem" }}>{company}</p>
                       </div>
-                    </div>
+                    </button>
                   );
                 })}
               </div>
@@ -570,4 +601,3 @@ export default function Dashboard() {
     </div>
   );
 }
- 
