@@ -4,6 +4,7 @@ import Job from "../models/Job.js";
 import Notification from "../models/Notification.js";
 import { requireAuth, allowRoles, roleKey } from "../middleware/auth.js";
 import { httpError, wrap } from "../utils/http.js";
+import { matchScore } from "../utils/match.js";
 
 const router = express.Router();
 
@@ -40,18 +41,21 @@ router.get("/mine", requireAuth, allowRoles("seeker"), wrap(async (req, res) => 
   res.json(apps);
 }));
 
-const APPLICANT_FIELDS = "name email phone location education resumeUrl";
+const APPLICANT_FIELDS = "name email phone location education resumeUrl skills";
 
 // GET /api/applications/employer   (applicants for the employer's own jobs)
 router.get("/employer", requireAuth, allowRoles("employer"), wrap(async (req, res) => {
   const myJobs = await Job.find({ postedBy: req.user._id }).select("_id");
   const apps = await Application.find({ job: { $in: myJobs.map((j) => j._id) } })
-    .populate("job", "title")
+    .populate("job", "title skills description requirements")
     .populate("applicant", APPLICANT_FIELDS)
     .sort({ createdAt: -1 });
-  res.json(apps);
+  res.json(apps.map((a) => {
+    const o = a.toObject();
+    o.match = a.applicant && a.job ? matchScore(a.applicant.skills, a.job) : null;
+    return o;
+  }));
 }));
-
 // GET /api/applications   (admin: everything)
 router.get("/", requireAuth, allowRoles("admin"), wrap(async (req, res) => {
   const apps = await Application.find()

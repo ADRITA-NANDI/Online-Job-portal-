@@ -13,6 +13,7 @@ const jobSchema = new mongoose.Schema(
     title: { type: String, required: true, trim: true },
     description: { type: String, default: "" },
     requirements: { type: String, default: "" },
+    skills: { type: [String], default: [] },
     location: { type: String, default: "" },
     type: { type: String, enum: ["Full-time", "Part-time", "Contract", "Internship"], default: "Full-time" },
     salaryMin: { type: Number },

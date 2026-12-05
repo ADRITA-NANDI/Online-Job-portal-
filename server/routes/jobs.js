@@ -5,6 +5,7 @@ import Application from "../models/Application.js";
 import SavedJob from "../models/SavedJob.js";
 import { requireAuth, allowRoles, roleKey } from "../middleware/auth.js";
 import { httpError, wrap, esc } from "../utils/http.js";
+import { matchScore } from "../utils/match.js";
 
 const router = express.Router();
 
@@ -17,8 +18,22 @@ async function withCounts(jobs) {
   const map = Object.fromEntries(counts.map((c) => [String(c._id), c.n]));
   return jobs.map((j) => ({ ...j.toObject(), applicants: map[String(j._id)] || 0 }));
 }
+const cleanSkills = (v) => {
+  const arr = Array.isArray(v) ? v : String(v || "").split(",");
+  const seen = new Set();
+  const out = [];
+  for (const s of arr) {
+    const t = String(s).trim().slice(0, 40);
+    if (t && !seen.has(t.toLowerCase())) {
+      seen.add(t.toLowerCase());
+      out.push(t);
+    }
+  }
+  return out.slice(0, 20);
+};
 
 const EDITABLE = ["title", "location", "type", "salaryMin", "salaryMax", "description", "requirements", "status"];
+
 
 // GET /api/jobs?search=&type=&location=   (public, open jobs only)
 router.get("/", wrap(async (req, res) => {
@@ -34,6 +49,16 @@ router.get("/", wrap(async (req, res) => {
   }
   const jobs = await Job.find(filter).sort({ createdAt: -1 }).limit(100);
   res.json(await withCounts(jobs));
+}));
+// GET /api/jobs/scores   (seeker: match score for every open job)
+router.get("/scores", requireAuth, allowRoles("seeker"), wrap(async (req, res) => {
+  const jobs = await Job.find({ status: "Open" }).limit(200);
+  const out = {};
+  for (const j of jobs) {
+    const m = matchScore(req.user.skills, j);
+    if (m) out[j._id] = m;
+  }
+  res.json(out);
 }));
 
 // GET /api/jobs/mine   (employer: own jobs, open and closed)
@@ -57,12 +82,13 @@ router.get("/:id", wrap(async (req, res) => {
 
 // POST /api/jobs   (employer)
 router.post("/", requireAuth, allowRoles("employer"), wrap(async (req, res) => {
-  const { title, location, type, salaryMin, salaryMax, description, requirements } = req.body;
+  const { title, location, type, salaryMin, salaryMax, description, requirements, skills } = req.body;
   if (!title || !location) throw httpError(400, "Title and location are required");
 
   const company = await Company.findOne({ owner: req.user._id });
   const job = await Job.create({
     title, location, type, salaryMin, salaryMax, description, requirements,
+        skills: cleanSkills(skills),
     companyName: company?.name || req.user.name,
     company: company?._id,
     postedBy: req.user._id,
@@ -84,6 +110,7 @@ async function ownJob(req) {
 router.patch("/:id", requireAuth, allowRoles("employer", "admin"), wrap(async (req, res) => {
   const job = await ownJob(req);
   for (const k of EDITABLE) if (req.body[k] !== undefined) job[k] = req.body[k];
+    if (req.body.skills !== undefined) job.skills = cleanSkills(req.body.skills);
   await job.save();
   res.json(job);
 }));
