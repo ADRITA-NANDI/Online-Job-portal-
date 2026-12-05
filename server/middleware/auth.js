@@ -22,6 +22,7 @@ export const publicUser = (u) => ({
   location: u.location,
   education: u.education,
   resumeUrl: u.resumeUrl,
+    skills: u.skills || [],
 });
 
 async function readToken(req) {

@@ -15,6 +15,7 @@ const userSchema = new mongoose.Schema(
     location: { type: String, default: "" },
     education: { type: String, default: "" },
     resumeUrl: { type: String, default: "" },
+        skills: { type: [String], default: [] },
   },
   { timestamps: true } // adds createdAt and updatedAt
 );

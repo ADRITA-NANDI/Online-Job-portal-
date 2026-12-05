@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useAuth } from "../../Context/AuthContext";
+import { apiFetch } from "../../api";
 import { getInitials } from "../../utils/initials";
 import {
   Camera,
@@ -149,6 +150,7 @@ export default function Profile() {
     phone: "",
     location: "",
     education: "",
+        skills: "",
   });
 
   const startEditing = () => {
@@ -158,6 +160,7 @@ export default function Profile() {
       phone: user?.phone || "",
       location: user?.location || "",
       education: user?.education || "",
+            skills: (user?.skills || []).join(", "),
     });
     setEditing(true);
   };
@@ -165,16 +168,28 @@ export default function Profile() {
   const setField = (key) => (value) =>
     setForm((prev) => ({ ...prev, [key]: value }));
 
-  const saveProfile = (e) => {
+    const [saveError, setSaveError] = useState("");
+
+  const saveProfile = async (e) => {
     e.preventDefault();
-    updateUser({
-      name: form.name.trim() || "Guest User",
-      email: form.email.trim(),
-      phone: form.phone.trim(),
-      location: form.location.trim(),
-      education: form.education.trim(),
-    });
-    setEditing(false);
+    setSaveError("");
+    try {
+      // Save on the server so the profile is kept after logout
+      const { user: saved } = await apiFetch("/api/auth/me", {
+        method: "PATCH",
+        body: {
+          name: form.name.trim() || "Guest User",
+          phone: form.phone.trim(),
+          location: form.location.trim(),
+          education: form.education.trim(),
+          skills: form.skills.split(",").map((s) => s.trim()).filter(Boolean),
+        },
+      });
+      updateUser(saved);
+      setEditing(false);
+    } catch (err) {
+      setSaveError(err.message);
+    }
   };
 
   // Filled from the backend later. Empty means "no resumes yet".
@@ -207,7 +222,7 @@ export default function Profile() {
           {/* Profile header card */}
           <div style={cardStyle}>
             {editing ? (
-              <form onSubmit={saveProfile}>
+                            <form onSubmit={saveProfile}>
                 <h2 style={{ margin: 0, color: "#111827", fontSize: "1.15rem" }}>Edit profile</h2>
                 <div
                   style={{
@@ -222,7 +237,11 @@ export default function Profile() {
                   <Field label="Phone number" value={form.phone} onChange={setField("phone")} placeholder="+880 1XXXXXXXXX" />
                   <Field label="Location" value={form.location} onChange={setField("location")} placeholder="Chattogram, Bangladesh" />
                   <Field label="Education" value={form.education} onChange={setField("education")} placeholder="B.Sc in CSE, IIUC" />
+                  <Field label="Skills (separate with commas)" value={form.skills} onChange={setField("skills")} placeholder="React, Node, MongoDB" />
                 </div>
+                {saveError && (
+                  <p style={{ color: "#DC2626", fontSize: "0.85rem", marginTop: "0.8rem" }}>{saveError}</p>
+                )}
                 <div style={{ display: "flex", gap: "0.7rem", marginTop: "1.25rem" }}>
                   <button type="submit" style={primaryBtn}>Save changes</button>
                   <button
@@ -291,6 +310,15 @@ export default function Profile() {
                       <InfoRow icon={MapPin} text={user?.location} />
                       <InfoRow icon={Mail} text={user?.email} />
                       <InfoRow icon={Phone} text={user?.phone} />
+                                            {user?.skills?.length > 0 && (
+                        <div style={{ display: "flex", flexWrap: "wrap", gap: "0.4rem", marginTop: "0.2rem" }}>
+                          {user.skills.map((s) => (
+                            <span key={s} style={{ background: "#DBEAFE", color: "#2563EB", padding: "0.2rem 0.6rem", borderRadius: "999px", fontSize: "0.75rem", fontWeight: 600 }}>
+                              {s}
+                            </span>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>
